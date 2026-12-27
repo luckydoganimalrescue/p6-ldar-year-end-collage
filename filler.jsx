@@ -5,7 +5,7 @@
 // Slots are top-level shape layers whose name starts with "Ellipse".
 // Each photo is placed as a smart object directly above its slot, clipped to
 // it, and scaled to cover the slot. Slots are filled in reading order (top to
-// bottom, then left to right).
+// bottom, then left to right). filler.py is the headless equivalent.
 
 var FIT_MODE = "cover"; // "cover" fills the slot; "contain" fits inside it
 var CONTAIN_MARGIN = 0.80; // safety margin for "contain"

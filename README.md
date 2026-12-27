@@ -5,6 +5,8 @@
   - [Templates](#templates)
   - [How It Works](#how-it-works)
   - [Usage](#usage)
+    - [Photoshop (`filler.jsx`)](#photoshop-fillerjsx)
+    - [Headless (`filler.py`)](#headless-fillerpy)
   - [Configuration](#configuration)
   - [Output](#output)
   - [License](#license)
@@ -13,7 +15,9 @@
 
 Fills a year-end slide template with a folder of animal photos for Lucky Dog
 Animal Rescue's year-end campaigns. One collage per group of photos.
-`filler.jsx` is a Photoshop script.
+
+- `filler.jsx`: Photoshop script
+- `filler.py`: the same algorithm without Photoshop (`psd-tools`)
 
 ## Templates
 
@@ -48,18 +52,33 @@ empty.
 
 ## Usage
 
+### Photoshop (`filler.jsx`)
+
 Requires Adobe Photoshop 2024 (v27.3.0) or a compatible version.
 
 1. **File** → **Scripts** → **Browse** → `filler.jsx`
 2. Choose the input photo folder, the template PSD, and the output folder.
 
+### Headless (`filler.py`)
+
+Requires [uv](https://docs.astral.sh/uv/). Dependencies are declared inline in
+the script.
+
+```sh
+./filler.py <photo-dir> "New EOY Slide Size-8.psd" <output-dir>
+# or: uv run --script filler.py ...
+```
+
+Run time is about 2 minutes for 45 photos on the Size-5 template, about 12 s per
+collage.
+
 ## Configuration
 
-| `filler.jsx`     | Default      | Meaning                                          |
-|------------------|--------------|--------------------------------------------------|
-| `FIT_MODE`       | `cover`      | `cover` fills the slot; `contain` fits inside it |
-| `CONTAIN_MARGIN` | `0.80`       | shrink factor in `contain` mode                  |
-| `SLOT_NAME_RE`   | `^Ellipse\b` | slot layer name pattern                          |
+| `filler.jsx`              | `filler.py`      | Default   | Meaning                                    |
+|---------------------------|------------------|-----------|--------------------------------------------|
+| `FIT_MODE`                | `--fit`          | `cover`   | `cover` fills the slot; `contain` fits inside it |
+| `CONTAIN_MARGIN`          | `--margin`       | `0.80`    | shrink factor in `contain` mode            |
+| `SLOT_NAME_RE`            | (fixed)          | `^Ellipse\b` | slot layer name pattern                 |
 
 ## Output
 
