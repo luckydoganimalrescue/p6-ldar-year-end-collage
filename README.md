@@ -2,84 +2,70 @@
 
 - [Year-End Animal Collage Generator](#year-end-animal-collage-generator)
   - [Summary](#summary)
-  - [Overview](#overview)
-  - [Requirements](#requirements)
+  - [Templates](#templates)
   - [How It Works](#how-it-works)
   - [Usage](#usage)
-    - [Running the Script](#running-the-script)
-    - [Template Requirements](#template-requirements)
   - [Configuration](#configuration)
   - [Output](#output)
-  - [Features](#features)
   - [License](#license)
 
 ## Summary
 
-A Photoshop script (`filler.jsx`) that automates the creation of multi-image collages for Lucky Dog Animal Rescue's year-end campaigns.
+Fills a year-end slide template with a folder of animal photos for Lucky Dog
+Animal Rescue's year-end campaigns. One collage per group of photos.
+`filler.jsx` is a Photoshop script.
 
-## Overview
+## Templates
 
-This script takes a folder of animal photos and automatically places them into circular masks on a PSD template, generating batch collages perfect for social media and marketing materials.
+The templates live in Google Drive, `EOY Slide Design Project 2026/PSDs`. They're
+about 133 MB each, which is over GitHub's 100 MB file limit, so they aren't in this
+repo. The test photos are in `EOY Slide Design Project 2026/Photos for Testing`.
 
-## Requirements
+| Template                    | Canvas    | Slots |
+|-----------------------------|-----------|-------|
+| `New EOY Slide Size-5.psd`  | 2160x3840 | 5     |
+| `New EOY Slide Size-8.psd`  | 2160x3840 | 8     |
+| `New EOY Slide Size-10.psd` | 2160x3840 | 10    |
 
-- **Adobe Photoshop 2024** (v27.3.0 or compatible)
-- A PSD template file with layers named exactly `mask` (one for each position where an animal photo should appear)
-- A folder containing animal images (JPG, PNG, TIF, or PSD formats)
+A slot is a top-level **shape layer whose name starts with `Ellipse`**, for
+example `Ellipse 1 copy 4`. Add, move, or resize ellipses freely. The slot
+count comes from the template.
 
 ## How It Works
 
-1. **Template Setup**: The script identifies all layers named exactly `mask` in your template
-2. **Batch Processing**: Groups animal images by the number of masks (e.g., 5 masks = groups of 5 images)
-3. **Smart Placement**: Each image is:
-   - Placed as a smart object
-   - Scaled to fit within its mask bounds (80% safety margin)
-   - Centered within the circular mask
-   - Clipped to the mask layer
-4. **Output**: Saves each collage as `Animal_Set_1.png`, `Animal_Set_2.png`, etc.
+1. Find the slot layers and order them top to bottom, then left to right.
+2. Sort the photos by file name. Split them into groups of *slot count*.
+3. For each group, open the template. For each slot:
+   - place the photo directly above the slot, clipped to it,
+   - scale it to **cover** the slot, so there's no empty edge,
+   - center it on the slot.
+
+   The slot's outer glow and the layers above the slot stay intact.
+4. Save the collage as `Animal_Set_N.png`.
+
+If the photos don't divide evenly, the last collage leaves its remaining slots
+empty.
 
 ## Usage
 
-### Running the Script
+Requires Adobe Photoshop 2024 (v27.3.0) or a compatible version.
 
-1. Open Adobe Photoshop
-2. Go to **File** → **Scripts** → **Browse**
-3. Select `filler.jsx`
-4. Choose:
-   - Input folder (containing animal photos)
-   - Template PSD file (with `mask` layers)
-   - Output folder (where collages will be saved)
-
-### Template Requirements
-
-Your PSD template must have:
-- One or more layers named exactly `mask` (no suffix or prefix)
-- Each mask layer should be a circular or shaped layer where you want an animal photo
-- Masks should be arranged in your desired collage layout
+1. **File** → **Scripts** → **Browse** → `filler.jsx`
+2. Choose the input photo folder, the template PSD, and the output folder.
 
 ## Configuration
 
-The script includes commented-out hard-coded paths that can be uncommented for faster workflow:
-
-```javascript
-var inputFolder = "/Users/username/Desktop/testpics";
-var templateFile = "/Users/username/Desktop/template.psd";
-var outputFolder = "/Users/username/Desktop/output";
-```
+| `filler.jsx`     | Default      | Meaning                                          |
+|------------------|--------------|--------------------------------------------------|
+| `FIT_MODE`       | `cover`      | `cover` fills the slot; `contain` fits inside it |
+| `CONTAIN_MARGIN` | `0.80`       | shrink factor in `contain` mode                  |
+| `SLOT_NAME_RE`   | `^Ellipse\b` | slot layer name pattern                          |
 
 ## Output
 
-- **Format**: PNG with compression level 9
-- **Naming**: `Animal_Set_1.png`, `Animal_Set_2.png`, etc.
-- **Behavior**: If you have 15 images and 5 masks, you'll get 3 collages
-
-## Features
-
-- ✅ Automatic mask detection
-- ✅ Smart image fitting (contains images within bounds, no overflow)
-- ✅ Automatic centering
-- ✅ Batch processing
-- ✅ Progress notification when complete
+- PNG at the template's size, 2160x3840
+- `Animal_Set_1.png`, `Animal_Set_2.png`, …
+- 45 photos on the 5-slot template produce 9 collages
 
 ## License
 
