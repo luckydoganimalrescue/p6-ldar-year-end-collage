@@ -1,77 +1,54 @@
-// Photoshop Script: Multi-Circle Mask Face-Fitter
+// Photoshop Script: Year-End Collage Filler
 // Compatibility: Adobe Photoshop 2024 (v27.3.0)
-// Targets: Exactly 5 layers named "mask" (no suffix)
+// Templates: "New EOY Slide Size-{5,8,10}.psd" (2160x3840)
+//
+// Slots are top-level shape layers whose name starts with "Ellipse".
+// Each photo is placed as a smart object directly above its slot, clipped to
+// it, and scaled to cover the slot. Slots are filled in reading order (top to
+// bottom, then left to right).
+
+var FIT_MODE = "cover"; // "cover" fills the slot; "contain" fits inside it
+var CONTAIN_MARGIN = 0.80; // safety margin for "contain"
+var SLOT_NAME_RE = /^Ellipse\b/;
 
 function main() {
-    // ======================================================================
-    // YOUR HARD-CODED PATHS
-    // ======================================================================
-//    var inputFolder = "/Users/emilyjagdmann/Desktop/testpics";
-//    var templateFile = "/Users/emilyjagdmann/Desktop/template.psd";
-//    var outputFolder = "/Users/emilyjagdmann/Desktop/output";
+    var inputDir = Folder.selectDialog("Select folder with animal images");
+    var sourceTmpl = File.openDialog("Select your PSD template");
+    var outputDir = Folder.selectDialog("Select output folder");
 
-    var inputFolder = Folder.selectDialog("Select folder with animal images");
-    var templateFile = File.openDialog("Select your PSD template");
-    var outputFolder = Folder.selectDialog("Select output folder");
-
-    if (!inputFolder || !templateFile || !outputFolder) return;
-
-    var inputDir = new Folder(inputFolder);
-    var sourceTmpl = new File(templateFile);
-    var outputDir = new Folder(outputFolder);
-
+    if (!inputDir || !sourceTmpl || !outputDir) return;
     if (!inputDir.exists) { alert("Input folder not found!"); return; }
     if (!sourceTmpl.exists) { alert("Template PSD not found!"); return; }
     if (!outputDir.exists) { outputDir.create(); }
 
-    // Identify all layers named exactly "mask"
     var tempDoc = open(sourceTmpl);
-    var maskLayersFound = [];
-    
-    for (var i = 0; i < tempDoc.layers.length; i++) {
-        if (tempDoc.layers[i].name === "mask") {
-            maskLayersFound.push(tempDoc.layers[i]);
-        }
-    }
-    
-    var maskCount = maskLayersFound.length;
+    var slotCount = findSlots(tempDoc).length;
     tempDoc.close(SaveOptions.DONOTSAVECHANGES);
 
-    if (maskCount === 0) {
-        alert("No layers named 'mask' were found in your template.");
+    if (slotCount === 0) {
+        alert("No 'Ellipse' shape layers were found in your template.");
         return;
     }
 
-    var fileList = inputDir.getFiles(/\.(jpg|jpeg|png|tif|psd)$/i);
+    var fileList = inputDir.getFiles(/\.(jpe?g|png|tiff?|psd)$/i);
+    fileList.sort(function (a, b) {
+        var x = decodeURI(a.name).toLowerCase(), y = decodeURI(b.name).toLowerCase();
+        return x < y ? -1 : (x > y ? 1 : 0);
+    });
+
     var groupCounter = 1;
-
-    for (var j = 0; j < fileList.length; j += maskCount) {
+    for (var j = 0; j < fileList.length; j += slotCount) {
         var doc = open(sourceTmpl);
-        
-        var activeMasks = [];
-        for (var k = 0; k < doc.layers.length; k++) {
-            if (doc.layers[k].name === "mask") {
-                activeMasks.push(doc.layers[k]);
-            }
+        var slots = findSlots(doc);
+
+        for (var m = 0; m < slots.length && j + m < fileList.length; m++) {
+            var imageLayer = placeSmartObject(fileList[j + m]);
+            imageLayer.move(slots[m], ElementPlacement.PLACEBEFORE);
+            imageLayer.grouped = true; // clip to the slot below
+            fitToSlot(imageLayer, slots[m]);
         }
 
-        for (var m = 0; m < maskCount; m++) {
-            var imageIndex = j + m;
-            if (imageIndex >= fileList.length) break;
-
-            var currentFile = fileList[imageIndex];
-            var targetMask = activeMasks[m]; 
-            
-            var imageLayer = placeSmartObject(currentFile);
-            imageLayer.move(targetMask, ElementPlacement.PLACEBEFORE);
-            imageLayer.grouped = true; 
-
-            fitToMask(imageLayer, targetMask);
-        }
-
-        var saveFile = new File(outputDir + "/Animal_Set_" + groupCounter + ".png");
-        savePNG(saveFile);
-        
+        savePNG(new File(outputDir + "/Animal_Set_" + groupCounter + ".png"));
         doc.close(SaveOptions.DONOTSAVECHANGES);
         groupCounter++;
     }
@@ -79,36 +56,52 @@ function main() {
     alert("Batch Complete! Generated " + (groupCounter - 1) + " images.");
 }
 
-function fitToMask(imgLyr, maskLyr) {
-    var mB = maskLyr.bounds;
-    var iB = imgLyr.bounds;
-
-    var mW = mB[2].as("px") - mB[0].as("px");
-    var mH = mB[3].as("px") - mB[1].as("px");
-    var iW = iB[2].as("px") - iB[0].as("px");
-    var iH = iB[3].as("px") - iB[1].as("px");
-
-    // Scale to "CONTAIN" within the mask bounds (no overflow)
-    var scaleX = (mW / iW) * 100;
-    var scaleY = (mH / iH) * 100;
-    var finalScale = Math.min(scaleX, scaleY);
-
-    // Add a small safety margin so it never exceeds the mask bounds due to rounding
-    finalScale = finalScale * 0.80;
-
-    imgLyr.resize(finalScale, finalScale, AnchorPosition.MIDDLECENTER);
-
-    // Center after resize
-    var niB = imgLyr.bounds;
-    var imgCenterX = (niB[0].as("px") + niB[2].as("px")) / 2;
-    var imgCenterY = (niB[1].as("px") + niB[3].as("px")) / 2;
-    var maskCenterX = (mB[0].as("px") + mB[2].as("px")) / 2;
-    var maskCenterY = (mB[1].as("px") + mB[3].as("px")) / 2;
-
-    imgLyr.translate(maskCenterX - imgCenterX, maskCenterY - imgCenterY);
+// Bounds without layer effects (the slots carry an outer glow).
+function boxOf(lyr) {
+    var b = lyr.boundsNoEffects || lyr.bounds;
+    var l = b[0].as("px"), t = b[1].as("px"), r = b[2].as("px"), btm = b[3].as("px");
+    return { left: l, top: t, w: r - l, h: btm - t, cx: (l + r) / 2, cy: (t + btm) / 2 };
 }
 
+function findSlots(doc) {
+    var found = [];
+    for (var i = 0; i < doc.layers.length; i++) {
+        var lyr = doc.layers[i];
+        if (lyr.typename === "ArtLayer" && SLOT_NAME_RE.test(lyr.name)) {
+            found.push({ layer: lyr, box: boxOf(lyr) });
+        }
+    }
+    return sortReadingOrder(found);
+}
 
+// Rows: slot centers within half a slot height of the row's first slot.
+function sortReadingOrder(slots) {
+    slots.sort(function (a, b) { return a.box.cy - b.box.cy; });
+    var ordered = [];
+    while (slots.length) {
+        var first = slots[0].box, row = [], rest = [];
+        for (var i = 0; i < slots.length; i++) {
+            if (Math.abs(slots[i].box.cy - first.cy) <= first.h / 2) row.push(slots[i]);
+            else rest.push(slots[i]);
+        }
+        row.sort(function (a, b) { return a.box.cx - b.box.cx; });
+        for (var k = 0; k < row.length; k++) ordered.push(row[k].layer);
+        slots = rest;
+    }
+    return ordered;
+}
+
+function fitToSlot(imgLyr, slotLyr) {
+    var s = boxOf(slotLyr);
+    var im = boxOf(imgLyr);
+
+    var scaleX = s.w / im.w, scaleY = s.h / im.h;
+    var scale = FIT_MODE === "cover" ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY) * CONTAIN_MARGIN;
+    imgLyr.resize(scale * 100, scale * 100, AnchorPosition.MIDDLECENTER);
+
+    var n = boxOf(imgLyr);
+    imgLyr.translate(s.cx - n.cx, s.cy - n.cy);
+}
 
 function placeSmartObject(file) {
     var desc = new ActionDescriptor();
